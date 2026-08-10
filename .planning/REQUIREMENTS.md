@@ -55,23 +55,23 @@
 
 | REQ-ID | Phase | Status |
 |--------|-------|--------|
-| TOOL-01 | — | Pending |
-| TOOL-02 | — | Pending |
-| TOOL-03 | — | Pending |
-| TOOL-04 | — | Pending |
-| TOOL-05 | — | Pending |
-| TOOL-06 | — | Pending |
-| TOOL-07 | — | Pending |
-| TOOL-08 | — | Pending |
-| TOOL-09 | — | Pending |
-| SKILL-01 | — | Pending |
-| SKILL-02 | — | Pending |
-| SKILL-03 | — | Pending |
-| INFRA-01 | — | Pending |
-| INFRA-02 | — | Pending |
-| INFRA-03 | — | Pending |
-| INFRA-04 | — | Pending |
-| INFRA-05 | — | Pending |
+| TOOL-01 | 2 — Write Tools & Safety | Pending |
+| TOOL-02 | 2 — Write Tools & Safety | Pending |
+| TOOL-03 | 2 — Write Tools & Safety | Pending |
+| TOOL-04 | 1 — MCP Foundation & Read-Only Tools | Pending |
+| TOOL-05 | 1 — MCP Foundation & Read-Only Tools | Pending |
+| TOOL-06 | 3 — Advanced MCP Tools | Pending |
+| TOOL-07 | 3 — Advanced MCP Tools | Pending |
+| TOOL-08 | 3 — Advanced MCP Tools | Pending |
+| TOOL-09 | 3 — Advanced MCP Tools | Pending |
+| SKILL-01 | 5 — Ingestion Skill & Pipeline | Pending |
+| SKILL-02 | 4 — Wiki Conventions Skill | Pending |
+| SKILL-03 | 5 — Ingestion Skill & Pipeline | Pending |
+| INFRA-01 | 1 — MCP Foundation & Read-Only Tools | Pending |
+| INFRA-02 | 2 — Write Tools & Safety | Pending |
+| INFRA-03 | 2 — Write Tools & Safety | Pending |
+| INFRA-04 | 4 — Wiki Conventions Skill | Pending |
+| INFRA-05 | 4 — Wiki Conventions Skill | Pending |
 
 ---
 *Requirements defined: 2026-08-10*
