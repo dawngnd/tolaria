@@ -6,6 +6,7 @@ import {
   searchNotes as searchVaultNotes,
   updateNote as updateVaultNote,
 } from './vault.js'
+import { listWikiFiles, searchWikiFiles } from './wiki.js'
 import { requireVaultPaths } from './vault-path.js'
 import { readAgentInstructions, vaultContextWithInstructions } from './agent-instructions.js'
 
@@ -134,6 +135,32 @@ export function createMcpToolService({
     emitUiAction('vault_changed', { path: resolveUiPath(args) })
   }
 
+  async function wikiList(args = {}) {
+    const requestedLimit = Number.isFinite(args.limit) && args.limit > 0 ? args.limit : 50
+    const results = []
+
+    for (const vaultPath of activeVaultPaths()) {
+      const vaultResults = await listWikiFiles(vaultPath, args)
+      results.push(...vaultResults.map((result) => withVaultMetadata(result, vaultPath)))
+      if (results.length >= requestedLimit) break
+    }
+
+    return results.slice(0, requestedLimit)
+  }
+
+  async function wikiSearch(args = {}) {
+    const requestedLimit = Number.isFinite(args.limit) && args.limit > 0 ? args.limit : 10
+    const results = []
+
+    for (const vaultPath of activeVaultPaths()) {
+      const vaultResults = await searchWikiFiles(vaultPath, args)
+      results.push(...vaultResults.map((result) => withVaultMetadata(result, vaultPath)))
+      if (results.length >= requestedLimit) break
+    }
+
+    return results.slice(0, requestedLimit)
+  }
+
   async function getNoteFromActiveVaults(notePath, vaultPath = null) {
     const candidates = vaultPath ? [vaultPath] : activeVaultPaths()
     const matches = []
@@ -184,6 +211,8 @@ export function createMcpToolService({
     setFilter,
     updateNote,
     vaultContext,
+    wikiList,
+    wikiSearch,
   }
 }
 
