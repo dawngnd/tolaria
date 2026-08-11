@@ -304,3 +304,55 @@ export async function buildWikiLinkGraph(vaultPath, opts = {}) {
   // mode === 'all'
   return { backlinks: backlinksMap, outlinks: outlinksMap, orphans, broken: brokenLinks }
 }
+
+/**
+ * Read frontmatter fields from a wiki file as structured JSON.
+ *
+ * @param {string} vaultPath
+ * @param {string} relativePath — path to the note
+ * @param {string} [key] — optional specific field name to return
+ * @returns {Promise<{path: string, frontmatter: Record<string, unknown>|unknown, mtime: number}>}
+ */
+export async function getWikiFrontmatter(vaultPath, relativePath, key) {
+  const { noteRealPath, relativePath: resolvedPath } = await resolveVaultNotePath(vaultPath, relativePath)
+  const raw = await readFile(noteRealPath, 'utf-8')
+  const parsed = parseMarkdownNote(raw)
+  const stats = await stat(noteRealPath)
+
+  return {
+    path: resolvedPath,
+    frontmatter: key !== undefined ? (parsed.data[key] ?? null) : parsed.data,
+    mtime: stats.mtimeMs,
+  }
+}
+
+/**
+ * Surgically update a single frontmatter field without altering markdown body.
+ * Setting value to null deletes the field.
+ *
+ * @param {string} vaultPath
+ * @param {string} relativePath
+ * @param {string} key — frontmatter field name
+ * @param {unknown} value — new value, or null to delete the field
+ * @param {{ expectedMtime?: number }} [opts]
+ * @returns {Promise<{path: string, mtime: number}>}
+ */
+export async function setWikiFrontmatter(vaultPath, relativePath, key, value, opts = {}) {
+  const { noteRealPath, relativePath: resolvedPath } = await resolveVaultNotePath(vaultPath, relativePath)
+  const raw = await readFile(noteRealPath, 'utf-8')
+  const parsed = parseMarkdownNote(raw)
+
+  if (value === null || value === undefined) {
+    delete parsed.data[key]
+  } else {
+    parsed.data[key] = value
+  }
+
+  const newContent = matter.stringify(parsed.content, parsed.data)
+  const note = await updateVaultNote(vaultPath, resolvedPath, newContent, { expectedMtime: opts.expectedMtime })
+
+  return {
+    path: note.path,
+    mtime: note.mtimeMs,
+  }
+}
