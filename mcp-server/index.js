@@ -318,6 +318,72 @@ const TOOLS = [
       required: ['path', 'content'],
     },
   },
+  {
+    name: 'wiki_link',
+    description: 'Query the wikilink graph across active vaults. Get backlinks for a page, outlinks, orphan pages (zero inbound links), or broken links (pointing to nonexistent files). Returns graph data filtered by mode.',
+    annotations: LOCAL_READ_ONLY_TOOL_ANNOTATIONS,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        mode: {
+          type: 'string',
+          enum: ['all', 'backlinks', 'outlinks', 'orphans', 'broken'],
+          description: 'Query mode. "backlinks" returns pages linking TO a target. "outlinks" returns pages a target links TO. "orphans" returns pages with zero inbound links. "broken" returns links to nonexistent pages. "all" returns everything (default).',
+        },
+        target: {
+          type: 'string',
+          description: 'Target page for backlinks/outlinks mode (e.g. "concepts/topic" or "topic"). Not needed for orphans/broken/all modes.',
+        },
+      },
+    },
+  },
+  {
+    name: 'wiki_frontmatter_get',
+    description: 'Read parsed YAML frontmatter from a wiki page as structured JSON. Optionally request a specific field by key. Returns {path, frontmatter, mtime}.',
+    annotations: LOCAL_READ_ONLY_TOOL_ANNOTATIONS,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: 'Relative path to the wiki page (e.g. "concepts/topic.md").' },
+        key: { type: 'string', description: 'Optional specific frontmatter field name. Omit to get all fields.' },
+        vaultPath: { type: 'string', description: 'Optional target vault root when multiple vaults are active.' },
+      },
+      required: ['path'],
+    },
+  },
+  {
+    name: 'wiki_frontmatter_set',
+    description: 'Surgically update a single frontmatter field in a wiki page without altering the markdown body. Set value to null to delete the field. Supports optimistic locking via expectedMtime. Changes appear in Tolaria UI immediately.',
+    annotations: LOCAL_UPDATE_TOOL_ANNOTATIONS,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: 'Relative path to the wiki page.' },
+        key: { type: 'string', description: 'Frontmatter field name to set (e.g. "status", "type").' },
+        value: { description: 'New value for the field. Use null to delete the field. Can be string, number, boolean, array, or object.' },
+        expectedMtime: { type: 'number', description: 'Optional mtime from wiki_read or wiki_frontmatter_get for optimistic concurrency.' },
+        vaultPath: { type: 'string', description: 'Optional target vault root when multiple vaults are active.' },
+      },
+      required: ['path', 'key'],
+    },
+  },
+  {
+    name: 'wiki_frontmatter_append',
+    description: 'Append a value to a list field in frontmatter (e.g. add a tag). Automatically converts scalar fields to arrays. Deduplicates by default. Changes appear in Tolaria UI immediately.',
+    annotations: LOCAL_UPDATE_TOOL_ANNOTATIONS,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: 'Relative path to the wiki page.' },
+        key: { type: 'string', description: 'Frontmatter field name to append to (e.g. "tags", "aliases").' },
+        value: { description: 'Value to append to the list. Typically a string.' },
+        unique: { type: 'boolean', description: 'If true (default), skips appending if value already exists in the list.' },
+        expectedMtime: { type: 'number', description: 'Optional mtime for optimistic concurrency.' },
+        vaultPath: { type: 'string', description: 'Optional target vault root when multiple vaults are active.' },
+      },
+      required: ['path', 'key', 'value'],
+    },
+  },
 ]
 
 async function handleSearchNotes(args) {
@@ -414,6 +480,26 @@ async function handleWikiUpdate(args) {
   return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] }
 }
 
+async function handleWikiLink(args) {
+  const result = await toolService.wikiLink(args)
+  return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] }
+}
+
+async function handleWikiFrontmatterGet(args) {
+  const result = await toolService.wikiFrontmatterGet(args)
+  return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] }
+}
+
+async function handleWikiFrontmatterSet(args) {
+  const result = await toolService.wikiFrontmatterSet(args)
+  return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] }
+}
+
+async function handleWikiFrontmatterAppend(args) {
+  const result = await toolService.wikiFrontmatterAppend(args)
+  return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] }
+}
+
 const TOOL_HANDLERS = new Map([
   ['search_notes', handleSearchNotes],
   ['get_vault_context', handleVaultContext],
@@ -430,6 +516,10 @@ const TOOL_HANDLERS = new Map([
   ['wiki_read', handleWikiRead],
   ['wiki_write', handleWikiWrite],
   ['wiki_update', handleWikiUpdate],
+  ['wiki_link', handleWikiLink],
+  ['wiki_frontmatter_get', handleWikiFrontmatterGet],
+  ['wiki_frontmatter_set', handleWikiFrontmatterSet],
+  ['wiki_frontmatter_append', handleWikiFrontmatterAppend],
 ])
 
 function callToolHandler(name, args) {
@@ -441,7 +531,7 @@ function callToolHandler(name, args) {
 // --- Server setup ---
 
 const server = new Server(
-  { name: 'tolaria-mcp-server', version: '0.4.0' },
+  { name: 'tolaria-mcp-server', version: '0.5.0' },
   { capabilities: { tools: {} } },
 )
 
