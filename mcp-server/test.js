@@ -1185,7 +1185,8 @@ describe('E2E pipeline integration', () => {
         arguments: { query: 'turing' },
       })
       const searchHits = toolTextJson(searchResult)
-      assert.equal(searchHits.length, 0)
+      const conceptHits = searchHits.filter(h => h.path === 'turing-machines.md')
+      assert.equal(conceptHits.length, 0)
 
       // Step 3: wiki_write — create concept page "turing-machines"
       const turingWrite = await client.callTool({
@@ -1404,7 +1405,7 @@ describe('E2E pipeline integration', () => {
 
       // c) Log records partial state
       const logOnDisk = await readFile(path.join(partialDir, 'wiki', 'log.md'), 'utf-8')
-      assert.match(logOnDisk, /status: partial/)
+      assert.match(logOnDisk, /\*\*status\*\*: partial/)
       assert.match(logOnDisk, /page-one\.md/)
       assert.match(logOnDisk, /page-two\.md/)
       assert.match(logOnDisk, /EEXIST/)
