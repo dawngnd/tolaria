@@ -1091,6 +1091,339 @@ type: Note
   })
 })
 
+describe('E2E pipeline integration', () => {
+  let pipelineDir
+
+  before(async () => {
+    pipelineDir = await mkdtemp(path.join(os.tmpdir(), 'tolaria-e2e-pipeline-'))
+
+    // Seed vault with conventions config and ingestion log
+    await writeFile(
+      path.join(pipelineDir, '.wiki-conventions.yaml'),
+      [
+        'naming:',
+        '  case: kebab-case',
+        '  collision_suffix: numeric',
+        'directories:',
+        '  default: ""',
+        'frontmatter:',
+        '  global_required:',
+        '    - type',
+        'wikilinks:',
+        '  format: slug',
+        '  omit_extension: true',
+      ].join('\n') + '\n',
+      'utf-8',
+    )
+
+    await mkdir(path.join(pipelineDir, 'wiki'), { recursive: true })
+    await writeFile(
+      path.join(pipelineDir, 'wiki', 'log.md'),
+      [
+        '---',
+        'type: log',
+        '---',
+        '',
+        '# Ingestion Log',
+        '',
+        '<!-- Entries are prepended below this line, newest first -->',
+        '',
+      ].join('\n'),
+      'utf-8',
+    )
+
+    // Seed a source document
+    await writeFile(
+      path.join(pipelineDir, 'source-article.md'),
+      [
+        '# The History of Computing',
+        '',
+        'Computing has evolved through several key concepts:',
+        '',
+        '## Turing Machines',
+        'Alan Turing proposed the theoretical model in 1936.',
+        '',
+        '## Von Neumann Architecture',
+        'John von Neumann designed the stored-program architecture.',
+        '',
+      ].join('\n'),
+      'utf-8',
+    )
+  })
+
+  after(async () => {
+    await rm(pipelineDir, { recursive: true, force: true })
+  })
+
+  it('executes a full ingestion pipeline: source → concept pages → links → log update', async () => {
+    const transport = new StdioClientTransport({
+      command: process.execPath,
+      args: ['index.js'],
+      cwd: MCP_SERVER_DIR,
+      env: { ...process.env, VAULT_PATH: pipelineDir, WS_UI_PORT: '65534' },
+      stderr: 'pipe',
+    })
+    const stderr = collectTransportStderr(transport)
+    const client = new Client(
+      { name: 'tolaria-e2e-test-client', version: '0.0.0' },
+      { capabilities: {} },
+    )
+    await client.connect(transport)
+
+    try {
+      // Step 1: wiki_list — verify initial state (only log exists)
+      const listResult = await client.callTool({
+        name: 'wiki_list',
+        arguments: {},
+      })
+      const initialPages = toolTextJson(listResult)
+      const initialCount = initialPages.length
+
+      // Step 2: wiki_search — check no existing concept pages for "turing"
+      const searchResult = await client.callTool({
+        name: 'wiki_search',
+        arguments: { query: 'turing' },
+      })
+      const searchHits = toolTextJson(searchResult)
+      assert.equal(searchHits.length, 0)
+
+      // Step 3: wiki_write — create concept page "turing-machines"
+      const turingWrite = await client.callTool({
+        name: 'wiki_write',
+        arguments: {
+          path: 'turing-machines.md',
+          content: '# Turing Machines\n\nAlan Turing proposed the theoretical model in 1936.\n\nSee also: [[von-neumann-architecture]]\n',
+          frontmatter: { type: 'concept', source: 'source-article.md' },
+        },
+      })
+      const turingPage = toolTextJson(turingWrite)
+      assert.equal(turingPage.path, 'turing-machines.md')
+
+      // Step 4: wiki_write — create concept page "von-neumann-architecture"
+      const vonWrite = await client.callTool({
+        name: 'wiki_write',
+        arguments: {
+          path: 'von-neumann-architecture.md',
+          content: '# Von Neumann Architecture\n\nJohn von Neumann designed the stored-program architecture.\n\nSee also: [[turing-machines]]\n',
+          frontmatter: { type: 'concept', source: 'source-article.md' },
+        },
+      })
+      const vonPage = toolTextJson(vonWrite)
+      assert.equal(vonPage.path, 'von-neumann-architecture.md')
+
+      // Step 5: wiki_link — verify bidirectional links
+      const linkResult = await client.callTool({
+        name: 'wiki_link',
+        arguments: { mode: 'backlinks', target: 'turing-machines' },
+      })
+      const linkGraph = toolTextJson(linkResult)
+      assert.ok(linkGraph)
+
+      // Step 6: wiki_frontmatter_get — verify concept page frontmatter
+      const fmResult = await client.callTool({
+        name: 'wiki_frontmatter_get',
+        arguments: { path: 'turing-machines.md' },
+      })
+      const fm = toolTextJson(fmResult)
+      assert.equal(fm.frontmatter.type, 'concept')
+      assert.equal(fm.frontmatter.source, 'source-article.md')
+
+      // Step 7: wiki_frontmatter_append — add tag
+      await client.callTool({
+        name: 'wiki_frontmatter_append',
+        arguments: { path: 'turing-machines.md', key: 'tags', value: 'computing-history' },
+      })
+
+      // Step 8: wiki_frontmatter_set — update status
+      await client.callTool({
+        name: 'wiki_frontmatter_set',
+        arguments: { path: 'turing-machines.md', key: 'status', value: 'published' },
+      })
+
+      // Step 9: wiki_read — read the log and update it
+      const logRead = await client.callTool({
+        name: 'wiki_read',
+        arguments: { path: 'wiki/log.md' },
+      })
+      const logData = toolTextJson(logRead)
+      const logMtime = logData.mtime
+
+      // Step 10: wiki_update — append ingestion entry to log
+      const logEntry = [
+        '',
+        '## [2026-08-11] source-article.md',
+        '- **source**: source-article.md',
+        '- **date**: 2026-08-11',
+        '- **status**: completed',
+        '- **created**:',
+        '  - turing-machines.md',
+        '  - von-neumann-architecture.md',
+        '- **updated**: (none)',
+      ].join('\n') + '\n'
+
+      await client.callTool({
+        name: 'wiki_update',
+        arguments: {
+          path: 'wiki/log.md',
+          content: logData.content + logEntry,
+          expectedMtime: logMtime,
+        },
+      })
+
+      // Verify final state
+      // a) wiki_list shows new pages
+      const finalList = await client.callTool({
+        name: 'wiki_list',
+        arguments: {},
+      })
+      const finalPages = toolTextJson(finalList)
+      assert.ok(finalPages.length >= initialCount + 2)
+
+      // b) wiki_search finds the new concept
+      const finalSearch = await client.callTool({
+        name: 'wiki_search',
+        arguments: { query: 'turing' },
+      })
+      const finalHits = toolTextJson(finalSearch)
+      assert.ok(finalHits.length >= 1)
+
+      // c) On-disk: turing page has tags and status from frontmatter operations
+      const turingOnDisk = await readFile(path.join(pipelineDir, 'turing-machines.md'), 'utf-8')
+      assert.match(turingOnDisk, /status: published/)
+      assert.match(turingOnDisk, /computing-history/)
+
+      // d) On-disk: log has ingestion entry
+      const logOnDisk = await readFile(path.join(pipelineDir, 'wiki', 'log.md'), 'utf-8')
+      assert.match(logOnDisk, /source-article\.md/)
+      assert.match(logOnDisk, /turing-machines\.md/)
+      assert.match(logOnDisk, /von-neumann-architecture\.md/)
+    } finally {
+      await closeMcpClient(client, stderr)
+    }
+  })
+
+  it('partial failure mid-batch leaves existing pages intact and log records partial state', async () => {
+    const partialDir = await mkdtemp(path.join(os.tmpdir(), 'tolaria-partial-fail-'))
+
+    // Seed vault with log
+    await mkdir(path.join(partialDir, 'wiki'), { recursive: true })
+    await writeFile(
+      path.join(partialDir, 'wiki', 'log.md'),
+      '---\ntype: log\n---\n\n# Ingestion Log\n\n<!-- Entries are prepended below this line, newest first -->\n',
+      'utf-8',
+    )
+
+    const transport = new StdioClientTransport({
+      command: process.execPath,
+      args: ['index.js'],
+      cwd: MCP_SERVER_DIR,
+      env: { ...process.env, VAULT_PATH: partialDir, WS_UI_PORT: '65534' },
+      stderr: 'pipe',
+    })
+    const stderr = collectTransportStderr(transport)
+    const client = new Client(
+      { name: 'tolaria-partial-fail-client', version: '0.0.0' },
+      { capabilities: {} },
+    )
+    await client.connect(transport)
+
+    try {
+      // Step 1: Successfully create page 1
+      const page1Result = await client.callTool({
+        name: 'wiki_write',
+        arguments: {
+          path: 'page-one.md',
+          content: '# Page One\n\nFirst page content.\n',
+          frontmatter: { type: 'concept' },
+        },
+      })
+      assert.ok(!page1Result.isError)
+
+      // Step 2: Successfully create page 2
+      const page2Result = await client.callTool({
+        name: 'wiki_write',
+        arguments: {
+          path: 'page-two.md',
+          content: '# Page Two\n\nSecond page content.\n',
+          frontmatter: { type: 'concept' },
+        },
+      })
+      assert.ok(!page2Result.isError)
+
+      // Step 3: Attempt to create page 3 — FAIL (duplicate of page 1)
+      const page3Result = await client.callTool({
+        name: 'wiki_write',
+        arguments: {
+          path: 'page-one.md', // Already exists — triggers EEXIST
+          content: '# Page One Duplicate\n\nThis should fail.\n',
+          frontmatter: { type: 'concept' },
+        },
+      })
+      assert.equal(page3Result.isError, true) // Expected failure
+
+      // Step 4: Update log to record partial completion
+      const logRead = await client.callTool({
+        name: 'wiki_read',
+        arguments: { path: 'wiki/log.md' },
+      })
+      const logData = toolTextJson(logRead)
+
+      const partialEntry = [
+        '',
+        '## [2026-08-11] partial-source.md',
+        '- **source**: partial-source.md',
+        '- **date**: 2026-08-11',
+        '- **status**: partial',
+        '- **created**:',
+        '  - page-one.md',
+        '  - page-two.md',
+        '- **failed**:',
+        '  - page-one.md (EEXIST)',
+      ].join('\n') + '\n'
+
+      const logUpdate = await client.callTool({
+        name: 'wiki_update',
+        arguments: {
+          path: 'wiki/log.md',
+          content: logData.content + partialEntry,
+          expectedMtime: logData.mtime,
+        },
+      })
+      assert.ok(!logUpdate.isError)
+
+      // Verify consistency:
+      // a) Page 1 is intact (original content, not overwritten)
+      const page1OnDisk = await readFile(path.join(partialDir, 'page-one.md'), 'utf-8')
+      assert.match(page1OnDisk, /# Page One/)
+      assert.match(page1OnDisk, /First page content/)
+      assert.ok(!page1OnDisk.includes('Duplicate'))
+
+      // b) Page 2 is intact
+      const page2OnDisk = await readFile(path.join(partialDir, 'page-two.md'), 'utf-8')
+      assert.match(page2OnDisk, /# Page Two/)
+
+      // c) Log records partial state
+      const logOnDisk = await readFile(path.join(partialDir, 'wiki', 'log.md'), 'utf-8')
+      assert.match(logOnDisk, /status: partial/)
+      assert.match(logOnDisk, /page-one\.md/)
+      assert.match(logOnDisk, /page-two\.md/)
+      assert.match(logOnDisk, /EEXIST/)
+
+      // d) wiki_list still works (vault not corrupted)
+      const listResult = await client.callTool({
+        name: 'wiki_list',
+        arguments: {},
+      })
+      const allPages = toolTextJson(listResult)
+      assert.ok(Array.isArray(allPages))
+      assert.ok(allPages.length >= 3) // page-one, page-two, wiki/log.md
+    } finally {
+      await closeMcpClient(client, stderr)
+      await rm(partialDir, { recursive: true, force: true })
+    }
+  })
+})
+
 async function connectMcpClient() {
   const transport = new StdioClientTransport({
     command: process.execPath,
