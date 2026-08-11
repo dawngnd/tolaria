@@ -322,7 +322,7 @@ async function hydrateContextNoteTitle(note) {
   }
 }
 
-function parseMarkdownNote(raw) {
+export function parseMarkdownNote(raw) {
   try {
     const parsed = matter(raw)
     const fallback = parseFrontmatterFallback(raw)
