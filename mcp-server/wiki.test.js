@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, rm, writeFile, readFile, stat } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { listWikiFiles, searchWikiFiles, readWikiFile, writeWikiFile, updateWikiFile, extractWikilinks, resolveWikilinkTarget, buildWikiLinkGraph, getWikiFrontmatter, setWikiFrontmatter, appendWikiFrontmatter } from './wiki.js'
+import { createMcpToolService } from './tool-service.js'
 
 let tmpDir
 let vaultPath
@@ -400,5 +401,121 @@ describe('appendWikiFrontmatter', () => {
     await appendWikiFrontmatter(vaultPath, 'note1.md', 'tags', 'ai', { unique: false })
     const after = await getWikiFrontmatter(vaultPath, 'note1.md')
     assert.equal(after.frontmatter.tags.filter(t => t === 'ai').length, 2)
+  })
+})
+
+describe('tool-service integration: wikiLink', () => {
+  let service
+  let emittedActions
+
+  beforeEach(async () => {
+    emittedActions = []
+    service = createMcpToolService({
+      resolveVaultPaths: () => [vaultPath],
+      emitUiAction: (action, payload) => emittedActions.push({ action, payload }),
+    })
+    await seedVault(vaultPath, {
+      'index.md': '---\ntype: index\n---\n# Index\nSee [[alpha]]',
+      'alpha.md': '---\ntype: page\n---\n# Alpha\nLinks to [[broken-ref]]',
+    })
+  })
+
+  it('returns backlinks for a target', async () => {
+    const result = await service.wikiLink({ mode: 'backlinks', target: 'alpha' })
+    assert.ok(result.backlinks)
+    assert.ok(result.backlinks['alpha.md'].includes('index.md'))
+  })
+
+  it('finds broken links', async () => {
+    const result = await service.wikiLink({ mode: 'broken' })
+    assert.ok(result.broken.some(b => b.target === 'broken-ref'))
+  })
+
+  it('returns orphan pages', async () => {
+    await seedVault(vaultPath, {
+      'orphan.md': '---\ntype: page\n---\n# Orphan\nNo links here',
+    })
+    const result = await service.wikiLink({ mode: 'orphans' })
+    assert.ok(result.orphans.includes('orphan.md'))
+  })
+
+  it('includes vaultPath and vaultLabel metadata', async () => {
+    const result = await service.wikiLink({ mode: 'all' })
+    assert.equal(result.vaultPath, vaultPath)
+    assert.equal(result.vaultLabel, 'Vault')
+  })
+})
+
+describe('tool-service integration: wikiFrontmatter', () => {
+  let service
+  let emittedActions
+
+  beforeEach(async () => {
+    emittedActions = []
+    service = createMcpToolService({
+      resolveVaultPaths: () => [vaultPath],
+      emitUiAction: (action, payload) => emittedActions.push({ action, payload }),
+    })
+    // Use a dedicated file to avoid filesystem races with unit tests on note1.md
+    await seedVault(vaultPath, {
+      'integration-note.md': '---\ntype: Note\nstatus: draft\n---\n# Integration\nContent here',
+    })
+  })
+
+  it('wikiFrontmatterGet returns frontmatter with vault metadata', async () => {
+    const result = await service.wikiFrontmatterGet({ path: 'integration-note.md' })
+    assert.equal(result.frontmatter.type, 'Note')
+    assert.equal(result.frontmatter.status, 'draft')
+    assert.equal(result.vaultPath, vaultPath)
+    assert.equal(result.vaultLabel, 'Vault')
+  })
+
+  it('wikiFrontmatterGet returns single key', async () => {
+    const result = await service.wikiFrontmatterGet({ path: 'integration-note.md', key: 'status' })
+    assert.equal(result.frontmatter, 'draft')
+  })
+
+  it('wikiFrontmatterSet updates field and emits vault_changed', async () => {
+    const result = await service.wikiFrontmatterSet({ path: 'integration-note.md', key: 'status', value: 'published' })
+    assert.ok(result.mtime > 0)
+    assert.equal(result.vaultPath, vaultPath)
+    assert.ok(emittedActions.some(a => a.action === 'vault_changed'))
+    const after = await service.wikiFrontmatterGet({ path: 'integration-note.md', key: 'status' })
+    assert.equal(after.frontmatter, 'published')
+  })
+
+  it('wikiFrontmatterSet rejects missing key', async () => {
+    await assert.rejects(
+      service.wikiFrontmatterSet({ path: 'integration-note.md', value: 'test' }),
+      /key is required/
+    )
+  })
+
+  it('wikiFrontmatterSet rejects empty key', async () => {
+    await assert.rejects(
+      service.wikiFrontmatterSet({ path: 'integration-note.md', key: '  ', value: 'test' }),
+      /key is required/
+    )
+  })
+
+  it('wikiFrontmatterAppend adds to list and emits vault_changed', async () => {
+    await service.wikiFrontmatterAppend({ path: 'integration-note.md', key: 'tags', value: 'ai' })
+    assert.ok(emittedActions.some(a => a.action === 'vault_changed'))
+    const after = await service.wikiFrontmatterGet({ path: 'integration-note.md', key: 'tags' })
+    assert.deepEqual(after.frontmatter, ['ai'])
+  })
+
+  it('wikiFrontmatterAppend rejects missing value', async () => {
+    await assert.rejects(
+      service.wikiFrontmatterAppend({ path: 'integration-note.md', key: 'tags' }),
+      /value is required/
+    )
+  })
+
+  it('wikiFrontmatterAppend rejects null value', async () => {
+    await assert.rejects(
+      service.wikiFrontmatterAppend({ path: 'integration-note.md', key: 'tags', value: null }),
+      /value is required/
+    )
   })
 })
