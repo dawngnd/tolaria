@@ -25,7 +25,7 @@ export async function findMarkdownFiles(dir) {
   return results
 }
 
-async function resolveVaultNotePath(vaultPath, notePath) {
+export async function resolveVaultNotePath(vaultPath, notePath) {
   const vaultRoot = await realpath(vaultPath)
   const requestedPath = resolveRequestedNotePath(vaultRoot, notePath)
   const noteRealPath = await realpath(requestedPath)
