@@ -88,3 +88,6 @@ CODE-HEALTH-REPORT.md
 !.codacy/tools-configs/semgrep.yaml
 !.codacy/tools-configs/trivy.yaml
 !.codacy/tools-configs/lizard.yaml
+
+# Agent tools
+.agents/
