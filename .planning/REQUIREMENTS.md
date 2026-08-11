@@ -20,7 +20,7 @@
 ### Skills — Ingestion Pipeline
 
 - [ ] **SKILL-01**: Wiki ingest skill guides agent through end-to-end ingestion: read source → discuss key takeaways with user → extract entities/concepts → decide create vs update for each page → execute via MCP tools → update index and log
-- [ ] **SKILL-02**: Wiki conventions skill teaches agent per-wiki naming rules (kebab-case, collision avoidance), directory structure, frontmatter schema per page type, and wikilink formatting — loaded from a conventions config in the wiki folder
+- [x] **SKILL-02**: Wiki conventions skill teaches agent per-wiki naming rules (kebab-case, collision avoidance), directory structure, frontmatter schema per page type, and wikilink formatting — loaded from a conventions config in the wiki folder
 - [ ] **SKILL-03**: Ingestion log — append-only log recording each ingestion: date, source filename, pages created, pages updated; machine-readable for detecting already-processed sources
 
 ### Infrastructure & Safety
@@ -28,8 +28,8 @@
 - [x] **INFRA-01**: All MCP tools run within Tolaria's existing MCP server infrastructure (JS `mcp-server/` pattern, not Rust)
 - [x] **INFRA-02**: All write operations emit `vault_changed` events for real-time UI sync in Tolaria
 - [x] **INFRA-03**: `wiki_update` enforces optimistic locking via `expectedMtime` to prevent lost writes when user edits in UI while agent writes via MCP
-- [ ] **INFRA-04**: Skills are agent-agnostic — work with any LLM agent platform (Antigravity, Claude Code, Gemini CLI, etc.) using standard SKILL.md format with YAML frontmatter
-- [ ] **INFRA-05**: Wiki conventions are wiki-agnostic — defined per wiki folder (not hardcoded), with sensible defaults for zero-config start
+- [x] **INFRA-04**: Skills are agent-agnostic — work with any LLM agent platform (Antigravity, Claude Code, Gemini CLI, etc.) using standard SKILL.md format with YAML frontmatter
+- [x] **INFRA-05**: Wiki conventions are wiki-agnostic — defined per wiki folder (not hardcoded), with sensible defaults for zero-config start
 
 ## v2 Requirements (Deferred)
 
@@ -65,13 +65,13 @@
 | TOOL-08 | 3 — Advanced MCP Tools | Complete |
 | TOOL-09 | 3 — Advanced MCP Tools | Complete |
 | SKILL-01 | 5 — Ingestion Skill & Pipeline | Pending |
-| SKILL-02 | 4 — Wiki Conventions Skill | Pending |
+| SKILL-02 | 4 — Wiki Conventions Skill | Complete |
 | SKILL-03 | 5 — Ingestion Skill & Pipeline | Pending |
 | INFRA-01 | 1 — MCP Foundation & Read-Only Tools | Complete |
 | INFRA-02 | 2 — Write Tools & Safety | Complete |
 | INFRA-03 | 2 — Write Tools & Safety | Complete |
-| INFRA-04 | 4 — Wiki Conventions Skill | Pending |
-| INFRA-05 | 4 — Wiki Conventions Skill | Pending |
+| INFRA-04 | 4 — Wiki Conventions Skill | Complete |
+| INFRA-05 | 4 — Wiki Conventions Skill | Complete |
 
 ---
 *Requirements defined: 2026-08-10*
