@@ -6,7 +6,7 @@ import {
   searchNotes as searchVaultNotes,
   updateNote as updateVaultNote,
 } from './vault.js'
-import { listWikiFiles, searchWikiFiles, readWikiFile, writeWikiFile, updateWikiFile } from './wiki.js'
+import { listWikiFiles, searchWikiFiles, readWikiFile, writeWikiFile, updateWikiFile, buildWikiLinkGraph, getWikiFrontmatter, setWikiFrontmatter, appendWikiFrontmatter } from './wiki.js'
 import { requireVaultPaths } from './vault-path.js'
 import { readAgentInstructions, vaultContextWithInstructions } from './agent-instructions.js'
 
@@ -208,6 +208,80 @@ export function createMcpToolService({
     return { ...result, vaultPath }
   }
 
+  async function wikiLink(args = {}) {
+    const results = []
+
+    for (const vaultPath of activeVaultPaths()) {
+      const graph = await buildWikiLinkGraph(vaultPath, {
+        mode: args.mode || 'all',
+        target: args.target,
+      })
+      results.push(withVaultMetadata(graph, vaultPath))
+      // Graph is per-vault; for single-target queries, first match is sufficient
+      if (args.target && results.length > 0) break
+    }
+
+    if (results.length === 1) return results[0]
+    return results
+  }
+
+  async function wikiFrontmatterGet(args = {}) {
+    const notePath = notePathArg(args)
+    const requested = requestedVaultPath(args)
+    const candidates = requested ? [requested] : activeVaultPaths()
+    const matches = []
+    const errors = []
+
+    for (const candidate of candidates) {
+      try {
+        matches.push(withVaultMetadata(
+          await getWikiFrontmatter(candidate, notePath, args.key),
+          candidate
+        ))
+      } catch (error) {
+        errors.push(error)
+      }
+    }
+
+    if (matches.length === 1) return matches[0]
+    if (matches.length > 1) {
+      throw new Error(`Note path is ambiguous across active vaults. Pass vaultPath for ${notePath}.`)
+    }
+    throw errors[0] ?? new Error(`Note not found: ${notePath}`)
+  }
+
+  async function wikiFrontmatterSet(args = {}) {
+    const vaultPath = writableVaultPath(args)
+    const notePath = writableNotePath(args, vaultPath)
+    if (typeof args.key !== 'string' || !args.key.trim()) {
+      throw new Error('key is required')
+    }
+    const result = await setWikiFrontmatter(vaultPath, notePath, args.key, args.value ?? null, {
+      expectedMtime: args.expectedMtime,
+    })
+    const targetPath = resolveUiPath({ ...args, path: result.path, vaultPath })
+    emitUiAction('vault_changed', { path: targetPath })
+    return { ...result, vaultPath }
+  }
+
+  async function wikiFrontmatterAppend(args = {}) {
+    const vaultPath = writableVaultPath(args)
+    const notePath = writableNotePath(args, vaultPath)
+    if (typeof args.key !== 'string' || !args.key.trim()) {
+      throw new Error('key is required')
+    }
+    if (args.value === undefined || args.value === null) {
+      throw new Error('value is required')
+    }
+    const result = await appendWikiFrontmatter(vaultPath, notePath, args.key, args.value, {
+      unique: args.unique !== false,
+      expectedMtime: args.expectedMtime,
+    })
+    const targetPath = resolveUiPath({ ...args, path: result.path, vaultPath })
+    emitUiAction('vault_changed', { path: targetPath })
+    return { ...result, vaultPath }
+  }
+
   async function getNoteFromActiveVaults(notePath, vaultPath = null) {
     const candidates = vaultPath ? [vaultPath] : activeVaultPaths()
     const matches = []
@@ -258,6 +332,10 @@ export function createMcpToolService({
     setFilter,
     updateNote,
     vaultContext,
+    wikiFrontmatterAppend,
+    wikiFrontmatterGet,
+    wikiFrontmatterSet,
+    wikiLink,
     wikiList,
     wikiRead,
     wikiSearch,
