@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-current_phase: 3
-current_phase_name: advanced-mcp-tools
-status: executing
+current_phase: 4
+current_phase_name: Wiki Conventions Skill
+status: planning
 stopped_at: Plan 02-01 executed
-last_updated: "2026-08-11T03:42:36.617Z"
+last_updated: "2026-08-11T05:45:59.798Z"
 progress:
   total_phases: 3
-  completed_phases: 2
+  completed_phases: 3
   total_plans: 6
-  completed_plans: 4
+  completed_plans: 6
 ---
 
 # Project State
@@ -24,9 +24,9 @@ See: [PROJECT.md](file:///home/dangnd/code/github/tolaria/.planning/PROJECT.md) 
 
 ## Current Phase
 
-Phase: 3 — Advanced MCP Tools
+Phase: 4 — Wiki Conventions Skill
 Name: MCP Foundation & Read-Only Tools
-Status: Executing Phase 03
+Status: Ready to plan
 
 ## Progress
 

@@ -12,10 +12,10 @@
 
 ### MCP Tools — Advanced
 
-- [ ] **TOOL-06**: `wiki_link` — Agent can query the wikilink graph: get backlinks for a page, get outlinks, find orphan pages (zero inbound links), find broken links (pointing to nonexistent files)
-- [ ] **TOOL-07**: `wiki_frontmatter_get` — Agent can read parsed frontmatter fields from a wiki file as structured JSON
-- [ ] **TOOL-08**: `wiki_frontmatter_set` — Agent can update individual frontmatter fields without touching the markdown body (surgical update)
-- [ ] **TOOL-09**: `wiki_frontmatter_append` — Agent can append to a list field in frontmatter (e.g., add a tag) without rewriting the entire file
+- [x] **TOOL-06**: `wiki_link` — Agent can query the wikilink graph: get backlinks for a page, get outlinks, find orphan pages (zero inbound links), find broken links (pointing to nonexistent files)
+- [x] **TOOL-07**: `wiki_frontmatter_get` — Agent can read parsed frontmatter fields from a wiki file as structured JSON
+- [x] **TOOL-08**: `wiki_frontmatter_set` — Agent can update individual frontmatter fields without touching the markdown body (surgical update)
+- [x] **TOOL-09**: `wiki_frontmatter_append` — Agent can append to a list field in frontmatter (e.g., add a tag) without rewriting the entire file
 
 ### Skills — Ingestion Pipeline
 
@@ -60,10 +60,10 @@
 | TOOL-03 | 2 — Write Tools & Safety | Complete |
 | TOOL-04 | 1 — MCP Foundation & Read-Only Tools | Complete |
 | TOOL-05 | 1 — MCP Foundation & Read-Only Tools | Complete |
-| TOOL-06 | 3 — Advanced MCP Tools | Pending |
-| TOOL-07 | 3 — Advanced MCP Tools | Pending |
-| TOOL-08 | 3 — Advanced MCP Tools | Pending |
-| TOOL-09 | 3 — Advanced MCP Tools | Pending |
+| TOOL-06 | 3 — Advanced MCP Tools | Complete |
+| TOOL-07 | 3 — Advanced MCP Tools | Complete |
+| TOOL-08 | 3 — Advanced MCP Tools | Complete |
+| TOOL-09 | 3 — Advanced MCP Tools | Complete |
 | SKILL-01 | 5 — Ingestion Skill & Pipeline | Pending |
 | SKILL-02 | 4 — Wiki Conventions Skill | Pending |
 | SKILL-03 | 5 — Ingestion Skill & Pipeline | Pending |
