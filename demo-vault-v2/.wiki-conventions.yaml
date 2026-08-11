@@ -1,0 +1,54 @@
+# Wiki conventions for demo-vault-v2
+# This file teaches LLM agents the naming rules, directory structure,
+# frontmatter schemas, and wikilink format for this wiki.
+#
+# Loaded by the wiki-conventions skill:
+#   .agents/skills/wiki-conventions/SKILL.md
+
+naming:
+  # Files use {type-lowercase}-{slug}.md pattern
+  # Examples: person-luca-rossi.md, procedure-sponsor-onboarding.md
+  case: flat-prefix
+  collision_suffix: numeric
+
+directories:
+  # Flat structure — all pages in wiki root, no subdirectories
+  # Type definitions live in type/
+  default: ""
+
+frontmatter:
+  global_required:
+    - type
+    - aliases
+  per_type:
+    Person:
+      - tier
+    Procedure:
+      - belongs_to
+      - owner
+      - cadence
+    Responsibility:
+      - belongs_to
+      - status
+      - has_measures
+      - has_procedures
+    Measure:
+      - belongs_to
+      - unit
+    Event:
+      - belongs_to
+      - date
+    Area:
+      - has
+    Project:
+      - belongs_to
+    Quarter: []
+    Topic: []
+    Note: []
+
+wikilinks:
+  format: slug
+  omit_extension: true
+  alias_format: wikilink
+
+language: en
