@@ -210,3 +210,97 @@ export function resolveWikilinkTarget(target, sourceFile, knownFiles, fileByBase
   // No match — broken link
   return null
 }
+
+/**
+ * Build the wikilink graph for a vault.
+ *
+ * @param {string} vaultPath — absolute path to vault root
+ * @param {{ mode?: 'all'|'backlinks'|'outlinks'|'orphans'|'broken', target?: string }} [opts]
+ * @returns {Promise<{
+ *   backlinks?: Record<string, string[]>,
+ *   outlinks?: Record<string, string[]>,
+ *   orphans?: string[],
+ *   broken?: Array<{source: string, target: string}>
+ * }>}
+ */
+export async function buildWikiLinkGraph(vaultPath, opts = {}) {
+  const mode = opts.mode || 'all'
+  const targetFilter = opts.target || null
+
+  // 1. Enumerate all markdown files
+  const allFiles = await findMarkdownFiles(vaultPath)
+
+  // 2. Build lookup structures
+  const knownFiles = new Set()
+  const fileByBasename = new Map()
+  const relativePaths = []
+
+  for (const filePath of allFiles) {
+    const rel = path.relative(vaultPath, filePath)
+    knownFiles.add(rel)
+    relativePaths.push(rel)
+    const basename = path.basename(rel, '.md')
+    // First file wins for basename collisions
+    if (!fileByBasename.has(basename)) {
+      fileByBasename.set(basename, rel)
+    }
+  }
+
+  // 3. Extract links and build maps
+  const outlinksMap = {}  // source → [resolved targets]
+  const backlinksMap = {} // target → [source files that link to it]
+  const brokenLinks = [] // [{source, target}]
+
+  // Initialize backlinks for all files
+  for (const rel of relativePaths) {
+    backlinksMap[rel] = []
+  }
+
+  for (const filePath of allFiles) {
+    const rel = path.relative(vaultPath, filePath)
+    const raw = await readFile(filePath, 'utf-8')
+    const rawLinks = extractWikilinks(raw)
+    const resolvedOutlinks = []
+
+    for (const rawTarget of rawLinks) {
+      const resolved = resolveWikilinkTarget(rawTarget, rel, knownFiles, fileByBasename)
+      if (resolved) {
+        resolvedOutlinks.push(resolved)
+        if (!backlinksMap[resolved]) backlinksMap[resolved] = []
+        backlinksMap[resolved].push(rel)
+      } else {
+        brokenLinks.push({ source: rel, target: rawTarget })
+      }
+    }
+
+    outlinksMap[rel] = resolvedOutlinks
+  }
+
+  // 4. Compute orphans (files with 0 inbound links)
+  const orphans = relativePaths.filter(rel => (backlinksMap[rel] || []).length === 0)
+
+  // 5. Return based on mode
+  if (mode === 'backlinks') {
+    if (targetFilter) {
+      // Resolve target to a vault-relative path
+      const resolvedTarget = resolveWikilinkTarget(targetFilter, '', knownFiles, fileByBasename) || targetFilter
+      return { backlinks: { [resolvedTarget]: backlinksMap[resolvedTarget] || [] } }
+    }
+    return { backlinks: backlinksMap }
+  }
+  if (mode === 'outlinks') {
+    if (targetFilter) {
+      return { outlinks: { [targetFilter]: outlinksMap[targetFilter] || [] } }
+    }
+    return { outlinks: outlinksMap }
+  }
+  if (mode === 'orphans') {
+    return { orphans }
+  }
+  if (mode === 'broken') {
+    return { broken: brokenLinks }
+  }
+
+  // mode === 'all'
+  return { backlinks: backlinksMap, outlinks: outlinksMap, orphans, broken: brokenLinks }
+}
