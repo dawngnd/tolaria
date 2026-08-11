@@ -1,4 +1,10 @@
-import { findMarkdownFiles, resolveVaultNotePath, parseMarkdownNote, createNote as createVaultNote } from './vault.js'
+import {
+  findMarkdownFiles,
+  resolveVaultNotePath,
+  parseMarkdownNote,
+  createNote as createVaultNote,
+  updateNote as updateVaultNote,
+} from './vault.js'
 import { readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 import matter from 'gray-matter'
@@ -147,5 +153,16 @@ export async function writeWikiFile(vaultPath, notePath, content, frontmatter) {
     path: note.path,
     size: stats.size,
     mtime: stats.mtimeMs,
+  }
+}
+
+export async function updateWikiFile(vaultPath, notePath, content, { expectedMtime, frontmatter } = {}) {
+  const body = frontmatter && Object.keys(frontmatter).length > 0
+    ? matter.stringify(content, frontmatter)
+    : content
+  const note = await updateVaultNote(vaultPath, notePath, body, { expectedMtime })
+  return {
+    path: note.path,
+    mtime: note.mtimeMs,
   }
 }
