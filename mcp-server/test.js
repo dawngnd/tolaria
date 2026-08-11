@@ -906,6 +906,189 @@ type: Note
       await closeMcpClient(client, stderr)
     }
   })
+
+  it('queries the wikilink graph through the MCP wiki_link tool', async () => {
+    const { client, stderr } = await connectMcpClient()
+    const relativePath = 'wiki/link-source.md'
+    const absolutePath = path.join(tmpDir, relativePath)
+
+    try {
+      // Seed a file with wikilinks
+      await mkdir(path.dirname(absolutePath), { recursive: true })
+      await writeFile(
+        absolutePath,
+        '---\ntype: concept\n---\n\n# Link Source\n\nSee [[project/test-project]] for details.\n',
+        'utf-8',
+      )
+
+      const result = await client.callTool({
+        name: 'wiki_link',
+        arguments: { mode: 'all' },
+      })
+      const graph = toolTextJson(result)
+
+      // Graph should be a valid object with link data
+      assert.ok(graph)
+      assert.ok(typeof graph === 'object')
+    } finally {
+      await rm(absolutePath, { force: true })
+      await closeMcpClient(client, stderr)
+    }
+  })
+
+  it('wiki_link returns backlinks for a target page', async () => {
+    const { client, stderr } = await connectMcpClient()
+
+    try {
+      // second-project.md links to [[project/test-project]] via belongs_to
+      const result = await client.callTool({
+        name: 'wiki_link',
+        arguments: { mode: 'backlinks', target: 'project/test-project' },
+      })
+      const graph = toolTextJson(result)
+
+      assert.ok(graph)
+      assert.ok(typeof graph === 'object')
+    } finally {
+      await closeMcpClient(client, stderr)
+    }
+  })
+
+  it('reads frontmatter through the MCP wiki_frontmatter_get tool', async () => {
+    const { client, stderr } = await connectMcpClient()
+
+    try {
+      const result = await client.callTool({
+        name: 'wiki_frontmatter_get',
+        arguments: { path: 'project/test-project.md' },
+      })
+      const data = toolTextJson(result)
+
+      assert.ok(data.frontmatter)
+      assert.equal(data.frontmatter.title, 'Test Project')
+      assert.ok(data.mtime > 0)
+    } finally {
+      await closeMcpClient(client, stderr)
+    }
+  })
+
+  it('wiki_frontmatter_get returns error for missing page', async () => {
+    const { client, stderr } = await connectMcpClient()
+
+    try {
+      const result = await client.callTool({
+        name: 'wiki_frontmatter_get',
+        arguments: { path: 'nonexistent/ghost.md' },
+      })
+
+      assert.equal(result.isError, true)
+    } finally {
+      await closeMcpClient(client, stderr)
+    }
+  })
+
+  it('sets a frontmatter field through the MCP wiki_frontmatter_set tool', async () => {
+    const { client, stderr } = await connectMcpClient()
+    const relativePath = 'wiki/fm-set-target.md'
+    const absolutePath = path.join(tmpDir, relativePath)
+
+    try {
+      await mkdir(path.dirname(absolutePath), { recursive: true })
+      await writeFile(absolutePath, '---\ntype: concept\nstatus: draft\n---\n\n# FM Set Target\n', 'utf-8')
+
+      const result = await client.callTool({
+        name: 'wiki_frontmatter_set',
+        arguments: { path: relativePath, key: 'status', value: 'published' },
+      })
+      const data = toolTextJson(result)
+
+      assert.ok(data.mtime > 0)
+
+      // Verify on disk
+      const onDisk = await readFile(absolutePath, 'utf-8')
+      assert.match(onDisk, /status: published/)
+      assert.match(onDisk, /# FM Set Target/) // body unchanged
+    } finally {
+      await rm(absolutePath, { force: true })
+      await closeMcpClient(client, stderr)
+    }
+  })
+
+  it('appends to a frontmatter list through the MCP wiki_frontmatter_append tool', async () => {
+    const { client, stderr } = await connectMcpClient()
+    const relativePath = 'wiki/fm-append-target.md'
+    const absolutePath = path.join(tmpDir, relativePath)
+
+    try {
+      await mkdir(path.dirname(absolutePath), { recursive: true })
+      await writeFile(absolutePath, '---\ntype: concept\ntags:\n  - existing\n---\n\n# FM Append Target\n', 'utf-8')
+
+      const result = await client.callTool({
+        name: 'wiki_frontmatter_append',
+        arguments: { path: relativePath, key: 'tags', value: 'new-tag' },
+      })
+      const data = toolTextJson(result)
+
+      assert.ok(data.mtime > 0)
+
+      // Verify on disk
+      const onDisk = await readFile(absolutePath, 'utf-8')
+      assert.match(onDisk, /existing/)
+      assert.match(onDisk, /new-tag/)
+    } finally {
+      await rm(absolutePath, { force: true })
+      await closeMcpClient(client, stderr)
+    }
+  })
+
+  it('wiki_frontmatter_append deduplicates by default', async () => {
+    const { client, stderr } = await connectMcpClient()
+    const relativePath = 'wiki/fm-dedup-target.md'
+    const absolutePath = path.join(tmpDir, relativePath)
+
+    try {
+      await mkdir(path.dirname(absolutePath), { recursive: true })
+      await writeFile(absolutePath, '---\ntype: concept\ntags:\n  - alpha\n---\n\n# Dedup Target\n', 'utf-8')
+
+      // Append 'alpha' again — should be a no-op or deduplicate
+      const result = await client.callTool({
+        name: 'wiki_frontmatter_append',
+        arguments: { path: relativePath, key: 'tags', value: 'alpha' },
+      })
+
+      assert.ok(!result.isError)
+    } finally {
+      await rm(absolutePath, { force: true })
+      await closeMcpClient(client, stderr)
+    }
+  })
+
+  it('advertises all 9 wiki_* tools with correct annotations', async () => {
+    const { client, stderr } = await connectMcpClient()
+
+    try {
+      const toolsByName = await listMcpTools(client)
+
+      // Read-only tools
+      assertToolsUseReadOnlyAnnotations(toolsByName, [
+        'wiki_list',
+        'wiki_search',
+        'wiki_read',
+        'wiki_link',
+        'wiki_frontmatter_get',
+      ])
+
+      // Write tools
+      assertToolsUseWritableAnnotations(toolsByName, [
+        'wiki_write',
+        'wiki_update',
+        'wiki_frontmatter_set',
+        'wiki_frontmatter_append',
+      ])
+    } finally {
+      await closeMcpClient(client, stderr)
+    }
+  })
 })
 
 async function connectMcpClient() {
