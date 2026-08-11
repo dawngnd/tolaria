@@ -274,6 +274,50 @@ const TOOLS = [
       required: ['query'],
     },
   },
+  {
+    name: 'wiki_read',
+    description: 'Read a wiki page with parsed YAML frontmatter (as JSON), markdown body, outgoing wikilinks list, and file metadata (mtime, size). Use mtime for subsequent wiki_update calls.',
+    annotations: LOCAL_READ_ONLY_TOOL_ANNOTATIONS,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: 'Relative path to the wiki page (e.g. "concepts/my-topic.md").' },
+        vaultPath: { type: 'string', description: 'Optional target vault root when multiple vaults are active.' },
+      },
+      required: ['path'],
+    },
+  },
+  {
+    name: 'wiki_write',
+    description: 'Create a new wiki page with markdown content and optional structured frontmatter. Refuses to overwrite existing files — use wiki_update for edits. The new page appears in Tolaria UI immediately via vault_changed event.',
+    annotations: LOCAL_CREATE_TOOL_ANNOTATIONS,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: 'Relative path for the new wiki page. Must end in .md (e.g. "concepts/new-topic.md").' },
+        content: { type: 'string', description: 'Markdown body content (without frontmatter — use the frontmatter parameter for structured metadata).' },
+        frontmatter: { type: 'object', description: 'Optional YAML frontmatter as a JSON object (e.g. {"type": "concept", "tags": ["ai"]}).' },
+        vaultPath: { type: 'string', description: 'Optional target vault root when multiple vaults are active.' },
+      },
+      required: ['path', 'content'],
+    },
+  },
+  {
+    name: 'wiki_update',
+    description: 'Update an existing wiki page content. Pass expectedMtime (from wiki_read) for optimistic concurrency — the update fails if the file changed since you read it, preventing data loss. Changes appear in Tolaria UI immediately via vault_changed event.',
+    annotations: LOCAL_UPDATE_TOOL_ANNOTATIONS,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: 'Relative path to the existing wiki page.' },
+        content: { type: 'string', description: 'New markdown body content (without frontmatter — use the frontmatter parameter for structured metadata).' },
+        expectedMtime: { type: 'number', description: 'The mtime value from wiki_read. When set, the update fails if the file has been modified since that read. Strongly recommended to prevent lost writes.' },
+        frontmatter: { type: 'object', description: 'Optional YAML frontmatter as a JSON object. Replaces existing frontmatter when provided.' },
+        vaultPath: { type: 'string', description: 'Optional target vault root when multiple vaults are active.' },
+      },
+      required: ['path', 'content'],
+    },
+  },
 ]
 
 async function handleSearchNotes(args) {
@@ -355,6 +399,21 @@ async function handleWikiSearch(args) {
   return { content: [{ type: 'text', text: JSON.stringify(results, null, 2) }] }
 }
 
+async function handleWikiRead(args) {
+  const result = await toolService.wikiRead(args)
+  return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] }
+}
+
+async function handleWikiWrite(args) {
+  const result = await toolService.wikiWrite(args)
+  return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] }
+}
+
+async function handleWikiUpdate(args) {
+  const result = await toolService.wikiUpdate(args)
+  return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] }
+}
+
 const TOOL_HANDLERS = new Map([
   ['search_notes', handleSearchNotes],
   ['get_vault_context', handleVaultContext],
@@ -368,6 +427,9 @@ const TOOL_HANDLERS = new Map([
   ['refresh_vault', handleRefreshVault],
   ['wiki_list', handleWikiList],
   ['wiki_search', handleWikiSearch],
+  ['wiki_read', handleWikiRead],
+  ['wiki_write', handleWikiWrite],
+  ['wiki_update', handleWikiUpdate],
 ])
 
 function callToolHandler(name, args) {
@@ -379,7 +441,7 @@ function callToolHandler(name, args) {
 // --- Server setup ---
 
 const server = new Server(
-  { name: 'tolaria-mcp-server', version: '0.3.0' },
+  { name: 'tolaria-mcp-server', version: '0.4.0' },
   { capabilities: { tools: {} } },
 )
 
