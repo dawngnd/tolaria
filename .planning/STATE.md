@@ -3,10 +3,10 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 current_phase: 5
-current_phase_name: Ingestion Skill & Pipeline
+current_phase_name: ingestion-skill-pipeline
 status: executing
 stopped_at: Plan 02-01 executed
-last_updated: "2026-08-11T06:03:40.376Z"
+last_updated: "2026-08-11T06:16:24.105Z"
 progress:
   total_phases: 5
   completed_phases: 4
@@ -20,13 +20,13 @@ progress:
 
 See: [PROJECT.md](file:///home/dangnd/code/github/tolaria/.planning/PROJECT.md) (updated 2026-08-10)
 **Core value:** Any LLM agent can ingest a source document and produce well-structured wiki pages
-**Current focus:** Phase 04 — wiki-conventions-skill
+**Current focus:** Phase 05 — ingestion-skill-pipeline
 
 ## Current Phase
 
 Phase: 5 — Ingestion Skill & Pipeline
 Name: MCP Foundation & Read-Only Tools
-Status: Ready to execute
+Status: Executing Phase 05
 
 ## Progress
 
