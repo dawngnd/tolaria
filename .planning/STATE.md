@@ -4,13 +4,13 @@ milestone: v1.0
 milestone_name: milestone
 current_phase: 4
 current_phase_name: Wiki Conventions Skill
-status: planning
+status: executing
 stopped_at: Plan 02-01 executed
-last_updated: "2026-08-11T05:45:59.798Z"
+last_updated: "2026-08-11T05:51:54.351Z"
 progress:
-  total_phases: 3
+  total_phases: 4
   completed_phases: 3
-  total_plans: 6
+  total_plans: 7
   completed_plans: 6
 ---
 
@@ -26,7 +26,7 @@ See: [PROJECT.md](file:///home/dangnd/code/github/tolaria/.planning/PROJECT.md) 
 
 Phase: 4 — Wiki Conventions Skill
 Name: MCP Foundation & Read-Only Tools
-Status: Ready to plan
+Status: Ready to execute
 
 ## Progress
 
