@@ -1,9 +1,9 @@
 import { describe, it, beforeEach, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile, readFile, stat } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { listWikiFiles, searchWikiFiles } from './wiki.js'
+import { listWikiFiles, searchWikiFiles, readWikiFile, writeWikiFile, updateWikiFile, extractWikilinks } from './wiki.js'
 
 let tmpDir
 let vaultPath
@@ -96,3 +96,131 @@ describe('searchWikiFiles', () => {
     )
   })
 })
+
+describe('extractWikilinks', () => {
+  it('extracts unique wikilink targets', () => {
+    const result = extractWikilinks('See [[foo]] and [[bar|display]] and [[foo]]')
+    assert.deepEqual(result, ['foo', 'bar'])
+  })
+
+  it('returns empty array for no links', () => {
+    const result = extractWikilinks('No links here')
+    assert.deepEqual(result, [])
+  })
+
+  it('trims whitespace in targets', () => {
+    const result = extractWikilinks('[[ spaced ]]')
+    assert.deepEqual(result, ['spaced'])
+  })
+})
+
+describe('readWikiFile', () => {
+  it('reads content, frontmatter, wikilinks, and metadata', async () => {
+    await seedVault(vaultPath, {
+      'linked.md': '---\ntype: concept\n---\n# Test\nSee [[other]]',
+    })
+    const result = await readWikiFile(vaultPath, 'linked.md')
+    assert.equal(result.path, 'linked.md')
+    assert.equal(result.frontmatter.type, 'concept')
+    assert.ok(result.content.includes('# Test'))
+    assert.ok(result.wikilinks.includes('other'))
+    assert.ok(result.size > 0)
+    assert.ok(result.mtime > 0)
+  })
+
+  it('rejects path traversal', async () => {
+    await assert.rejects(
+      readWikiFile(vaultPath, '../escape.md'),
+      /vault/i
+    )
+  })
+
+  it('rejects nonexistent file', async () => {
+    await assert.rejects(
+      readWikiFile(vaultPath, 'ghost.md'),
+      (err) => err.code === 'ENOENT'
+    )
+  })
+})
+
+describe('writeWikiFile', () => {
+  it('creates file with frontmatter', async () => {
+    const result = await writeWikiFile(vaultPath, 'new.md', '# Hello', { type: 'concept' })
+    assert.equal(result.path, 'new.md')
+    assert.ok(result.size > 0)
+    assert.ok(result.mtime > 0)
+    const onDisk = await readFile(path.join(vaultPath, 'new.md'), 'utf-8')
+    assert.ok(onDisk.includes('---'))
+    assert.ok(onDisk.includes('type: concept'))
+    assert.ok(onDisk.includes('# Hello'))
+  })
+
+  it('creates file without frontmatter', async () => {
+    const result = await writeWikiFile(vaultPath, 'plain.md', '# Plain')
+    assert.equal(result.path, 'plain.md')
+    const onDisk = await readFile(path.join(vaultPath, 'plain.md'), 'utf-8')
+    assert.equal(onDisk, '# Plain')
+    assert.ok(!onDisk.includes('---'))
+  })
+
+  it('refuses to overwrite existing file', async () => {
+    await assert.rejects(
+      writeWikiFile(vaultPath, 'note1.md', '# Overwrite'),
+      (err) => err.code === 'EEXIST'
+    )
+  })
+
+  it('rejects invalid extension', async () => {
+    await assert.rejects(
+      writeWikiFile(vaultPath, 'bad.txt', '# Bad'),
+      /\.md/
+    )
+  })
+})
+
+describe('updateWikiFile', () => {
+  it('updates existing file and returns new mtime', async () => {
+    const result = await updateWikiFile(vaultPath, 'note1.md', '# Updated')
+    assert.equal(result.path, 'note1.md')
+    assert.ok(result.mtime > 0)
+    const onDisk = await readFile(path.join(vaultPath, 'note1.md'), 'utf-8')
+    assert.ok(onDisk.includes('# Updated'))
+  })
+
+  it('succeeds with correct expectedMtime', async () => {
+    const stats = await stat(path.join(vaultPath, 'note1.md'))
+    const result = await updateWikiFile(vaultPath, 'note1.md', '# Updated', {
+      expectedMtime: stats.mtimeMs,
+    })
+    assert.equal(result.path, 'note1.md')
+    assert.ok(result.mtime > 0)
+  })
+
+  it('rejects stale expectedMtime (optimistic lock)', async () => {
+    const originalContent = await readFile(path.join(vaultPath, 'note1.md'), 'utf-8')
+    await assert.rejects(
+      updateWikiFile(vaultPath, 'note1.md', '# Stale', { expectedMtime: 1 }),
+      /expectedMtime/
+    )
+    const afterContent = await readFile(path.join(vaultPath, 'note1.md'), 'utf-8')
+    assert.equal(afterContent, originalContent)
+  })
+
+  it('rejects update on nonexistent file', async () => {
+    await assert.rejects(
+      updateWikiFile(vaultPath, 'missing.md', '# Ghost'),
+      (err) => err.code === 'ENOENT'
+    )
+  })
+
+  it('updates with frontmatter round-trip', async () => {
+    await updateWikiFile(vaultPath, 'note1.md', '# Updated', {
+      frontmatter: { status: 'published' },
+    })
+    const onDisk = await readFile(path.join(vaultPath, 'note1.md'), 'utf-8')
+    assert.ok(onDisk.includes('---'))
+    assert.ok(onDisk.includes('status: published'))
+    assert.ok(onDisk.includes('# Updated'))
+  })
+})
+
