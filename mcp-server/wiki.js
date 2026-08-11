@@ -356,3 +356,52 @@ export async function setWikiFrontmatter(vaultPath, relativePath, key, value, op
     mtime: note.mtimeMs,
   }
 }
+
+/**
+ * Append a value to a list field in frontmatter.
+ *
+ * Coercion rules:
+ *   - undefined → [value]
+ *   - scalar → [existingScalar, value]
+ *   - array → push(value)
+ *
+ * @param {string} vaultPath
+ * @param {string} relativePath
+ * @param {string} key — frontmatter field name
+ * @param {unknown} value — value to append
+ * @param {{ unique?: boolean, expectedMtime?: number }} [opts]
+ * @returns {Promise<{path: string, mtime: number}>}
+ */
+export async function appendWikiFrontmatter(vaultPath, relativePath, key, value, opts = {}) {
+  const unique = opts.unique !== false // default true
+  const { noteRealPath, relativePath: resolvedPath } = await resolveVaultNotePath(vaultPath, relativePath)
+  const raw = await readFile(noteRealPath, 'utf-8')
+  const parsed = parseMarkdownNote(raw)
+
+  const existing = parsed.data[key]
+
+  if (existing === undefined || existing === null) {
+    parsed.data[key] = [value]
+  } else if (Array.isArray(existing)) {
+    if (unique && existing.includes(value)) {
+      // Already present, no-op for dedup
+    } else {
+      existing.push(value)
+    }
+  } else {
+    // Scalar → convert to array
+    if (unique && existing === value) {
+      parsed.data[key] = [existing]
+    } else {
+      parsed.data[key] = [existing, value]
+    }
+  }
+
+  const newContent = matter.stringify(parsed.content, parsed.data)
+  const note = await updateVaultNote(vaultPath, resolvedPath, newContent, { expectedMtime: opts.expectedMtime })
+
+  return {
+    path: note.path,
+    mtime: note.mtimeMs,
+  }
+}
