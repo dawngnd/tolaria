@@ -245,6 +245,35 @@ const TOOLS = [
       },
     },
   },
+  {
+    name: 'wiki_list',
+    description: 'List wiki pages across active vaults with optional path prefix filtering, frontmatter field filtering, and pagination. Returns [{path, frontmatter, size, mtime, vaultPath, vaultLabel}].',
+    annotations: LOCAL_READ_ONLY_TOOL_ANNOTATIONS,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        pathPrefix: { type: 'string', description: 'Filter results to pages under this directory prefix (e.g. "projects/").' },
+        limit: { type: 'number', description: 'Maximum number of results (default: 50).' },
+        offset: { type: 'number', description: 'Number of results to skip for pagination (default: 0).' },
+        filterField: { type: 'string', description: 'Frontmatter field name to filter by (e.g. "type", "status").' },
+        filterValue: { type: 'string', description: 'Required value of the filterField to include a page.' },
+      },
+    },
+  },
+  {
+    name: 'wiki_search',
+    description: 'Full-text search across wiki pages in active vaults. Searches titles, markdown body, and frontmatter fields. Returns [{path, title, snippet, frontmatter, vaultPath, vaultLabel}].',
+    annotations: LOCAL_READ_ONLY_TOOL_ANNOTATIONS,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: 'Case-insensitive search query string.' },
+        pathPrefix: { type: 'string', description: 'Restrict search to pages under this directory prefix.' },
+        limit: { type: 'number', description: 'Maximum number of results (default: 10).' },
+      },
+      required: ['query'],
+    },
+  },
 ]
 
 async function handleSearchNotes(args) {
@@ -316,6 +345,16 @@ function handleRefreshVault(args) {
   return { content: [{ type: 'text', text: 'Vault refresh triggered' }] }
 }
 
+async function handleWikiList(args) {
+  const results = await toolService.wikiList(args)
+  return { content: [{ type: 'text', text: JSON.stringify(results, null, 2) }] }
+}
+
+async function handleWikiSearch(args) {
+  const results = await toolService.wikiSearch(args)
+  return { content: [{ type: 'text', text: JSON.stringify(results, null, 2) }] }
+}
+
 const TOOL_HANDLERS = new Map([
   ['search_notes', handleSearchNotes],
   ['get_vault_context', handleVaultContext],
@@ -327,6 +366,8 @@ const TOOL_HANDLERS = new Map([
   ['open_note', handleOpenNote],
   ['highlight_editor', handleHighlightEditor],
   ['refresh_vault', handleRefreshVault],
+  ['wiki_list', handleWikiList],
+  ['wiki_search', handleWikiSearch],
 ])
 
 function callToolHandler(name, args) {
