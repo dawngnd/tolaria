@@ -688,6 +688,111 @@ type: Note
     assert.equal(exit.signal, null)
     assert.equal(exit.code, 0, stderr)
   })
+
+  it('lists wiki pages through the MCP wiki_list tool', async () => {
+    const { client, stderr } = await connectMcpClient()
+
+    try {
+      const result = await client.callTool({
+        name: 'wiki_list',
+        arguments: {},
+      })
+      const pages = toolTextJson(result)
+
+      assert.ok(Array.isArray(pages))
+      assert.ok(pages.length >= 1)
+      assert.ok(pages[0].path)
+      assert.ok(pages[0].frontmatter)
+    } finally {
+      await closeMcpClient(client, stderr)
+    }
+  })
+
+  it('wiki_list filters by pathPrefix', async () => {
+    const { client, stderr } = await connectMcpClient()
+
+    try {
+      const result = await client.callTool({
+        name: 'wiki_list',
+        arguments: { pathPrefix: 'project/' },
+      })
+      const pages = toolTextJson(result)
+
+      assert.ok(Array.isArray(pages))
+      assert.ok(pages.every(p => p.path.startsWith('project')))
+    } finally {
+      await closeMcpClient(client, stderr)
+    }
+  })
+
+  it('searches wiki pages through the MCP wiki_search tool', async () => {
+    const { client, stderr } = await connectMcpClient()
+
+    try {
+      const result = await client.callTool({
+        name: 'wiki_search',
+        arguments: { query: 'Test Project' },
+      })
+      const pages = toolTextJson(result)
+
+      assert.ok(Array.isArray(pages))
+      assert.ok(pages.length >= 1)
+    } finally {
+      await closeMcpClient(client, stderr)
+    }
+  })
+
+  it('wiki_search returns empty for no matches', async () => {
+    const { client, stderr } = await connectMcpClient()
+
+    try {
+      const result = await client.callTool({
+        name: 'wiki_search',
+        arguments: { query: 'xyzzy-nonexistent-integration-99' },
+      })
+      const pages = toolTextJson(result)
+
+      assert.ok(Array.isArray(pages))
+      assert.equal(pages.length, 0)
+    } finally {
+      await closeMcpClient(client, stderr)
+    }
+  })
+
+  it('reads a wiki page through the MCP wiki_read tool', async () => {
+    const { client, stderr } = await connectMcpClient()
+
+    try {
+      const result = await client.callTool({
+        name: 'wiki_read',
+        arguments: { path: 'project/test-project.md' },
+      })
+      const page = toolTextJson(result)
+
+      assert.equal(page.path, 'project/test-project.md')
+      assert.ok(page.frontmatter)
+      assert.ok(page.content)
+      assert.ok(page.mtime > 0)
+      assert.ok(page.size > 0)
+    } finally {
+      await closeMcpClient(client, stderr)
+    }
+  })
+
+  it('wiki_read returns error for missing page', async () => {
+    const { client, stderr } = await connectMcpClient()
+
+    try {
+      const result = await client.callTool({
+        name: 'wiki_read',
+        arguments: { path: 'nonexistent/ghost-page.md' },
+      })
+
+      assert.equal(result.isError, true)
+    } finally {
+      await closeMcpClient(client, stderr)
+    }
+  })
 })
 
 async function connectMcpClient() {
