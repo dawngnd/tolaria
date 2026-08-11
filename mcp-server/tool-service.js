@@ -6,7 +6,7 @@ import {
   searchNotes as searchVaultNotes,
   updateNote as updateVaultNote,
 } from './vault.js'
-import { listWikiFiles, searchWikiFiles } from './wiki.js'
+import { listWikiFiles, searchWikiFiles, readWikiFile, writeWikiFile, updateWikiFile } from './wiki.js'
 import { requireVaultPaths } from './vault-path.js'
 import { readAgentInstructions, vaultContextWithInstructions } from './agent-instructions.js'
 
@@ -161,6 +161,53 @@ export function createMcpToolService({
     return results.slice(0, requestedLimit)
   }
 
+  async function wikiRead(args = {}) {
+    const notePath = notePathArg(args)
+    const requested = requestedVaultPath(args)
+    const candidates = requested ? [requested] : activeVaultPaths()
+    const matches = []
+    const errors = []
+
+    for (const candidate of candidates) {
+      try {
+        matches.push(withVaultMetadata(await readWikiFile(candidate, notePath), candidate))
+      } catch (error) {
+        errors.push(error)
+      }
+    }
+
+    if (matches.length === 1) return matches[0]
+    if (matches.length > 1) {
+      throw new Error(`Note path is ambiguous across active vaults. Pass vaultPath for ${notePath}.`)
+    }
+    throw errors[0] ?? new Error(`Note not found: ${notePath}`)
+  }
+
+  async function wikiWrite(args = {}) {
+    const vaultPath = writableVaultPath(args)
+    const notePath = writableNotePath(args, vaultPath)
+    const content = noteContent(args)
+    const frontmatter = args.frontmatter && typeof args.frontmatter === 'object' ? args.frontmatter : undefined
+    const result = await writeWikiFile(vaultPath, notePath, content, frontmatter)
+    const targetPath = resolveUiPath({ ...args, path: result.path, vaultPath })
+    emitUiAction('vault_changed', { path: targetPath })
+    return { ...result, vaultPath }
+  }
+
+  async function wikiUpdate(args = {}) {
+    const vaultPath = writableVaultPath(args)
+    const notePath = writableNotePath(args, vaultPath)
+    const content = noteContent(args)
+    const frontmatter = args.frontmatter && typeof args.frontmatter === 'object' ? args.frontmatter : undefined
+    const result = await updateWikiFile(vaultPath, notePath, content, {
+      expectedMtime: args.expectedMtime,
+      frontmatter,
+    })
+    const targetPath = resolveUiPath({ ...args, path: result.path, vaultPath })
+    emitUiAction('vault_changed', { path: targetPath })
+    return { ...result, vaultPath }
+  }
+
   async function getNoteFromActiveVaults(notePath, vaultPath = null) {
     const candidates = vaultPath ? [vaultPath] : activeVaultPaths()
     const matches = []
@@ -212,7 +259,10 @@ export function createMcpToolService({
     updateNote,
     vaultContext,
     wikiList,
+    wikiRead,
     wikiSearch,
+    wikiUpdate,
+    wikiWrite,
   }
 }
 
