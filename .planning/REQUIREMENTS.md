@@ -4,9 +4,9 @@
 
 ### MCP Tools — Core CRUD
 
-- [ ] **TOOL-01**: `wiki_read` — Agent can read a wiki file's content, parsed YAML frontmatter (as JSON), outgoing wikilinks, and file metadata (mtime, size) by providing a file path
-- [ ] **TOOL-02**: `wiki_write` — Agent can create a new markdown file with content and structured frontmatter; tool refuses to overwrite existing files and emits `vault_changed` for UI sync
-- [ ] **TOOL-03**: `wiki_update` — Agent can update an existing wiki file's content with optimistic concurrency via `expectedMtime`; returns updated mtime for chaining; emits `vault_changed`
+- [x] **TOOL-01**: `wiki_read` — Agent can read a wiki file's content, parsed YAML frontmatter (as JSON), outgoing wikilinks, and file metadata (mtime, size) by providing a file path
+- [x] **TOOL-02**: `wiki_write` — Agent can create a new markdown file with content and structured frontmatter; tool refuses to overwrite existing files and emits `vault_changed` for UI sync
+- [x] **TOOL-03**: `wiki_update` — Agent can update an existing wiki file's content with optimistic concurrency via `expectedMtime`; returns updated mtime for chaining; emits `vault_changed`
 - [x] **TOOL-04**: `wiki_search` — Agent can full-text search across wiki files with optional path prefix filter and result limit; returns matching paths, context snippets, and relevance
 - [x] **TOOL-05**: `wiki_list` — Agent can list wiki folder structure with frontmatter metadata, optional path prefix filter, and optional frontmatter field filters (e.g., `type: concepts`)
 
@@ -26,8 +26,8 @@
 ### Infrastructure & Safety
 
 - [x] **INFRA-01**: All MCP tools run within Tolaria's existing MCP server infrastructure (JS `mcp-server/` pattern, not Rust)
-- [ ] **INFRA-02**: All write operations emit `vault_changed` events for real-time UI sync in Tolaria
-- [ ] **INFRA-03**: `wiki_update` enforces optimistic locking via `expectedMtime` to prevent lost writes when user edits in UI while agent writes via MCP
+- [x] **INFRA-02**: All write operations emit `vault_changed` events for real-time UI sync in Tolaria
+- [x] **INFRA-03**: `wiki_update` enforces optimistic locking via `expectedMtime` to prevent lost writes when user edits in UI while agent writes via MCP
 - [ ] **INFRA-04**: Skills are agent-agnostic — work with any LLM agent platform (Antigravity, Claude Code, Gemini CLI, etc.) using standard SKILL.md format with YAML frontmatter
 - [ ] **INFRA-05**: Wiki conventions are wiki-agnostic — defined per wiki folder (not hardcoded), with sensible defaults for zero-config start
 
@@ -55,9 +55,9 @@
 
 | REQ-ID | Phase | Status |
 |--------|-------|--------|
-| TOOL-01 | 2 — Write Tools & Safety | Pending |
-| TOOL-02 | 2 — Write Tools & Safety | Pending |
-| TOOL-03 | 2 — Write Tools & Safety | Pending |
+| TOOL-01 | 2 — Write Tools & Safety | Complete |
+| TOOL-02 | 2 — Write Tools & Safety | Complete |
+| TOOL-03 | 2 — Write Tools & Safety | Complete |
 | TOOL-04 | 1 — MCP Foundation & Read-Only Tools | Complete |
 | TOOL-05 | 1 — MCP Foundation & Read-Only Tools | Complete |
 | TOOL-06 | 3 — Advanced MCP Tools | Pending |
@@ -68,8 +68,8 @@
 | SKILL-02 | 4 — Wiki Conventions Skill | Pending |
 | SKILL-03 | 5 — Ingestion Skill & Pipeline | Pending |
 | INFRA-01 | 1 — MCP Foundation & Read-Only Tools | Complete |
-| INFRA-02 | 2 — Write Tools & Safety | Pending |
-| INFRA-03 | 2 — Write Tools & Safety | Pending |
+| INFRA-02 | 2 — Write Tools & Safety | Complete |
+| INFRA-03 | 2 — Write Tools & Safety | Complete |
 | INFRA-04 | 4 — Wiki Conventions Skill | Pending |
 | INFRA-05 | 4 — Wiki Conventions Skill | Pending |
 
