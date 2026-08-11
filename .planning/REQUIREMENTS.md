@@ -19,9 +19,9 @@
 
 ### Skills — Ingestion Pipeline
 
-- [ ] **SKILL-01**: Wiki ingest skill guides agent through end-to-end ingestion: read source → discuss key takeaways with user → extract entities/concepts → decide create vs update for each page → execute via MCP tools → update index and log
+- [x] **SKILL-01**: Wiki ingest skill guides agent through end-to-end ingestion: read source → discuss key takeaways with user → extract entities/concepts → decide create vs update for each page → execute via MCP tools → update index and log
 - [x] **SKILL-02**: Wiki conventions skill teaches agent per-wiki naming rules (kebab-case, collision avoidance), directory structure, frontmatter schema per page type, and wikilink formatting — loaded from a conventions config in the wiki folder
-- [ ] **SKILL-03**: Ingestion log — append-only log recording each ingestion: date, source filename, pages created, pages updated; machine-readable for detecting already-processed sources
+- [x] **SKILL-03**: Ingestion log — append-only log recording each ingestion: date, source filename, pages created, pages updated; machine-readable for detecting already-processed sources
 
 ### Infrastructure & Safety
 
@@ -64,9 +64,9 @@
 | TOOL-07 | 3 — Advanced MCP Tools | Complete |
 | TOOL-08 | 3 — Advanced MCP Tools | Complete |
 | TOOL-09 | 3 — Advanced MCP Tools | Complete |
-| SKILL-01 | 5 — Ingestion Skill & Pipeline | Pending |
+| SKILL-01 | 5 — Ingestion Skill & Pipeline | Complete |
 | SKILL-02 | 4 — Wiki Conventions Skill | Complete |
-| SKILL-03 | 5 — Ingestion Skill & Pipeline | Pending |
+| SKILL-03 | 5 — Ingestion Skill & Pipeline | Complete |
 | INFRA-01 | 1 — MCP Foundation & Read-Only Tools | Complete |
 | INFRA-02 | 2 — Write Tools & Safety | Complete |
 | INFRA-03 | 2 — Write Tools & Safety | Complete |
