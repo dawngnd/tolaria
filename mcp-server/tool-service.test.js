@@ -328,6 +328,62 @@ describe('createMcpToolService', () => {
     assert.match(onDisk, /type: Project/)
     assert.match(onDisk, /status: active/)
   })
+
+  it('wikiList returns pages across active vaults with vault metadata', async () => {
+    const service = makeService()
+    const results = await service.wikiList({})
+
+    assert.ok(results.length >= 4) // 2 per vault
+    assert.ok(results.every(r => r.vaultPath && r.vaultLabel))
+    // Check that both vaults are represented
+    assert.ok(results.some(r => r.vaultLabel === 'First Vault'))
+    assert.ok(results.some(r => r.vaultLabel === 'Second Vault'))
+  })
+
+  it('wikiList filters by pathPrefix', async () => {
+    const service = makeService()
+    const results = await service.wikiList({ pathPrefix: 'note/' })
+
+    assert.ok(results.length >= 2)
+    assert.ok(results.every(r => r.path.startsWith('note')))
+  })
+
+  it('wikiList filters by frontmatter field', async () => {
+    const service = makeService()
+    const results = await service.wikiList({ filterField: 'type', filterValue: 'Note' })
+
+    assert.ok(results.length >= 2)
+  })
+
+  it('wikiList respects limit', async () => {
+    const service = makeService()
+    const results = await service.wikiList({ limit: 1 })
+
+    assert.equal(results.length, 1)
+  })
+
+  it('wikiSearch returns matching pages with vault metadata', async () => {
+    const service = makeService()
+    const results = await service.wikiSearch({ query: 'Alpha' })
+
+    assert.ok(results.length >= 1)
+    assert.ok(results[0].vaultPath)
+    assert.ok(results[0].vaultLabel)
+  })
+
+  it('wikiSearch returns empty array for non-matching query', async () => {
+    const service = makeService()
+    const results = await service.wikiSearch({ query: 'xyzzy-nonexistent-99' })
+
+    assert.equal(results.length, 0)
+  })
+
+  it('wikiSearch respects limit', async () => {
+    const service = makeService()
+    const results = await service.wikiSearch({ query: 'Project', limit: 1 })
+
+    assert.equal(results.length, 1)
+  })
 })
 
 function makeService({ emittedActions = [] } = {}) {

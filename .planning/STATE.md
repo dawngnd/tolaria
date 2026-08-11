@@ -3,10 +3,10 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 current_phase: 6
-current_phase_name: Integration Testing & Hardening
+current_phase_name: integration-testing-hardening
 status: executing
 stopped_at: Plan 02-01 executed
-last_updated: "2026-08-11T06:41:03.333Z"
+last_updated: "2026-08-11T06:49:52.859Z"
 progress:
   total_phases: 6
   completed_phases: 5
@@ -20,13 +20,13 @@ progress:
 
 See: [PROJECT.md](file:///home/dangnd/code/github/tolaria/.planning/PROJECT.md) (updated 2026-08-10)
 **Core value:** Any LLM agent can ingest a source document and produce well-structured wiki pages
-**Current focus:** Phase 05 — ingestion-skill-pipeline
+**Current focus:** Phase 06 — integration-testing-hardening
 
 ## Current Phase
 
 Phase: 6 — Integration Testing & Hardening
 Name: MCP Foundation & Read-Only Tools
-Status: Ready to execute
+Status: Executing Phase 06
 
 ## Progress
 
