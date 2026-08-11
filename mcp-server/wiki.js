@@ -1,6 +1,7 @@
-import { findMarkdownFiles, resolveVaultNotePath, parseMarkdownNote } from './vault.js'
+import { findMarkdownFiles, resolveVaultNotePath, parseMarkdownNote, createNote as createVaultNote } from './vault.js'
 import { readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
+import matter from 'gray-matter'
 
 export async function listWikiFiles(vaultPath, { pathPrefix, limit = 50, offset = 0, filterField, filterValue } = {}) {
   if (pathPrefix) {
@@ -109,4 +110,42 @@ export async function searchWikiFiles(vaultPath, { query, pathPrefix, limit = 10
     }
   }
   return results
+}
+
+const WIKILINK_RE = /\[\[([^\|\]\n]+)(?:\|[^\]\n]+)?\]\]/g
+
+export function extractWikilinks(content) {
+  const links = new Set()
+  for (const match of content.matchAll(WIKILINK_RE)) {
+    links.add(match[1].trim())
+  }
+  return [...links]
+}
+
+export async function readWikiFile(vaultPath, notePath) {
+  const { noteRealPath, relativePath } = await resolveVaultNotePath(vaultPath, notePath)
+  const raw = await readFile(noteRealPath, 'utf-8')
+  const parsed = parseMarkdownNote(raw)
+  const stats = await stat(noteRealPath)
+  return {
+    path: relativePath,
+    content: parsed.content.trim(),
+    frontmatter: parsed.data,
+    wikilinks: extractWikilinks(raw),
+    size: stats.size,
+    mtime: stats.mtimeMs,
+  }
+}
+
+export async function writeWikiFile(vaultPath, notePath, content, frontmatter) {
+  const body = frontmatter && Object.keys(frontmatter).length > 0
+    ? matter.stringify(content, frontmatter)
+    : content
+  const note = await createVaultNote(vaultPath, notePath, body)
+  const stats = await stat(note.absolutePath)
+  return {
+    path: note.path,
+    size: stats.size,
+    mtime: stats.mtimeMs,
+  }
 }
