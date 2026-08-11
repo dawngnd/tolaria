@@ -166,3 +166,47 @@ export async function updateWikiFile(vaultPath, notePath, content, { expectedMti
     mtime: note.mtimeMs,
   }
 }
+
+/**
+ * Resolve a wikilink target to a relative vault path.
+ *
+ * Resolution order:
+ *   1. Strip heading anchor (#...) and display alias (|...)
+ *   2. Append .md if missing
+ *   3. Exact path match against knownFiles Set
+ *   4. Relative to source file's directory
+ *   5. Basename lookup against fileByBasename Map
+ *   6. null (broken link)
+ *
+ * @param {string} target — raw wikilink target (e.g. "concepts/topic#Section 1")
+ * @param {string} sourceFile — relative vault path of the file containing the link
+ * @param {Set<string>} knownFiles — Set of all relative .md paths in vault
+ * @param {Map<string, string>} fileByBasename — Map of basename (no ext) → relative path
+ * @returns {string|null}
+ */
+export function resolveWikilinkTarget(target, sourceFile, knownFiles, fileByBasename) {
+  // Strip heading anchor
+  const stripped = target.split('#')[0].trim()
+  if (!stripped) return null
+
+  // Ensure .md extension
+  const withExt = stripped.endsWith('.md') ? stripped : `${stripped}.md`
+
+  // Normalize separators
+  const normalized = withExt.split('/').join(path.sep)
+
+  // Check 1: exact relative path from vault root
+  if (knownFiles.has(normalized)) return normalized
+
+  // Check 2: relative to source file's folder
+  const fromSource = path.join(path.dirname(sourceFile), normalized)
+  if (knownFiles.has(fromSource)) return fromSource
+
+  // Check 3: basename lookup
+  const basename = path.basename(normalized, '.md')
+  const byBasename = fileByBasename.get(basename)
+  if (byBasename) return byBasename
+
+  // No match — broken link
+  return null
+}
