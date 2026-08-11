@@ -793,6 +793,119 @@ type: Note
       await closeMcpClient(client, stderr)
     }
   })
+
+  it('creates a wiki page through the MCP wiki_write tool', async () => {
+    const { client, stderr } = await connectMcpClient()
+    const relativePath = 'wiki/test-concept.md'
+    const absolutePath = path.join(tmpDir, relativePath)
+
+    try {
+      await rm(absolutePath, { force: true })
+      const result = await client.callTool({
+        name: 'wiki_write',
+        arguments: {
+          path: relativePath,
+          content: '# Test Concept\n\nA concept page created by stdio test.',
+          frontmatter: { type: 'concept', status: 'draft' },
+        },
+      })
+      const page = toolTextJson(result)
+
+      assert.equal(page.path, relativePath)
+      assert.ok(page.mtime > 0)
+      assert.ok(page.size > 0)
+
+      // Verify on-disk content
+      const onDisk = await readFile(absolutePath, 'utf-8')
+      assert.match(onDisk, /^---/)
+      assert.match(onDisk, /type: concept/)
+      assert.match(onDisk, /# Test Concept/)
+    } finally {
+      await rm(absolutePath, { force: true })
+      await closeMcpClient(client, stderr)
+    }
+  })
+
+  it('wiki_write refuses to overwrite existing file (EEXIST)', async () => {
+    const { client, stderr } = await connectMcpClient()
+
+    try {
+      const result = await client.callTool({
+        name: 'wiki_write',
+        arguments: {
+          path: 'project/test-project.md',
+          content: '# Overwrite attempt',
+        },
+      })
+
+      assert.equal(result.isError, true)
+    } finally {
+      await closeMcpClient(client, stderr)
+    }
+  })
+
+  it('updates a wiki page through the MCP wiki_update tool', async () => {
+    const { client, stderr } = await connectMcpClient()
+    const relativePath = 'wiki/update-target.md'
+    const absolutePath = path.join(tmpDir, relativePath)
+
+    try {
+      // Seed the file
+      await mkdir(path.dirname(absolutePath), { recursive: true })
+      await writeFile(absolutePath, '---\ntype: concept\n---\n\n# Original\n', 'utf-8')
+
+      // Read to get mtime
+      const readResult = await client.callTool({
+        name: 'wiki_read',
+        arguments: { path: relativePath },
+      })
+      const { mtime } = toolTextJson(readResult)
+
+      // Update with mtime
+      const updateResult = await client.callTool({
+        name: 'wiki_update',
+        arguments: {
+          path: relativePath,
+          content: '# Updated by stdio test\n\nNew content.',
+          frontmatter: { type: 'concept', status: 'active' },
+          expectedMtime: mtime,
+        },
+      })
+      const updated = toolTextJson(updateResult)
+
+      assert.equal(updated.path, relativePath)
+      assert.ok(updated.mtime >= mtime)
+
+      // Verify on disk
+      const onDisk = await readFile(absolutePath, 'utf-8')
+      assert.match(onDisk, /Updated by stdio test/)
+      assert.match(onDisk, /status: active/)
+    } finally {
+      await rm(absolutePath, { force: true })
+      await closeMcpClient(client, stderr)
+    }
+  })
+
+  it('wiki_update rejects stale expectedMtime (optimistic lock conflict)', async () => {
+    const { client, stderr } = await connectMcpClient()
+    const relativePath = 'note/daily-log.md'
+
+    try {
+      const result = await client.callTool({
+        name: 'wiki_update',
+        arguments: {
+          path: relativePath,
+          content: '# Should Not Write',
+          expectedMtime: 1, // Deliberately stale mtime
+        },
+      })
+
+      assert.equal(result.isError, true)
+      assert.match(JSON.stringify(result.content), /expectedMtime/)
+    } finally {
+      await closeMcpClient(client, stderr)
+    }
+  })
 })
 
 async function connectMcpClient() {
