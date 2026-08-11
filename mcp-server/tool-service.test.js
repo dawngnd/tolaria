@@ -208,6 +208,126 @@ describe('createMcpToolService', () => {
       { action: 'vault_changed', payload: { path: path.join(secondVault, 'note/beta.md') } },
     ])
   })
+
+  it('wikiRead returns content, frontmatter, wikilinks, and metadata', async () => {
+    await writeFile(
+      path.join(firstVault, 'note/linked.md'),
+      '---\ntype: concept\n---\n# Linked\nSee [[alpha]] and [[beta|Beta Project]].\n',
+      'utf-8',
+    )
+    const service = makeService()
+    const result = await service.wikiRead({ path: 'note/linked.md', vaultPath: firstVault })
+
+    assert.equal(result.path, 'note/linked.md')
+    assert.equal(result.frontmatter.type, 'concept')
+    assert.ok(result.wikilinks.includes('alpha'))
+    assert.ok(result.wikilinks.includes('beta'))
+    assert.ok(result.size > 0)
+    assert.ok(result.mtime > 0)
+    assert.equal(result.vaultPath, firstVault)
+    assert.equal(result.vaultLabel, 'First Vault')
+  })
+
+  it('wikiRead requires vaultPath for ambiguous paths', async () => {
+    const service = makeService()
+    await assert.rejects(
+      () => service.wikiRead({ path: 'note/shared.md' }),
+      /ambiguous/,
+    )
+  })
+
+  it('wikiWrite creates file with frontmatter and emits vault_changed', async () => {
+    const emittedActions = []
+    const service = makeService({ emittedActions })
+
+    const result = await service.wikiWrite({
+      path: 'wiki/new-concept.md',
+      content: '# New Concept\n\nContent here.',
+      frontmatter: { type: 'concept', status: 'draft' },
+      vaultPath: firstVault,
+    })
+
+    assert.equal(result.path, 'wiki/new-concept.md')
+    assert.ok(result.mtime > 0)
+    assert.ok(result.size > 0)
+    assert.equal(result.vaultPath, firstVault)
+
+    // Verify file on disk has frontmatter
+    const onDisk = await readFile(path.join(firstVault, 'wiki/new-concept.md'), 'utf-8')
+    assert.match(onDisk, /^---/)
+    assert.match(onDisk, /type: concept/)
+    assert.match(onDisk, /# New Concept/)
+
+    // Verify vault_changed emitted
+    assert.ok(emittedActions.some(a => a.action === 'vault_changed'))
+  })
+
+  it('wikiWrite refuses to overwrite existing file', async () => {
+    const service = makeService()
+    await assert.rejects(
+      () => service.wikiWrite({
+        path: 'note/alpha.md',
+        content: '# Overwrite attempt',
+        vaultPath: firstVault,
+      }),
+      (error) => error.code === 'EEXIST' || /exist/i.test(error.message),
+    )
+  })
+
+  it('wikiUpdate updates file and emits vault_changed', async () => {
+    const emittedActions = []
+    const service = makeService({ emittedActions })
+
+    const result = await service.wikiUpdate({
+      path: 'note/alpha.md',
+      content: '# Alpha Rewritten\n\nNew content.',
+      vaultPath: firstVault,
+    })
+
+    assert.equal(result.path, 'note/alpha.md')
+    assert.ok(result.mtime > 0)
+    assert.equal(result.vaultPath, firstVault)
+
+    const onDisk = await readFile(path.join(firstVault, 'note/alpha.md'), 'utf-8')
+    assert.match(onDisk, /Alpha Rewritten/)
+
+    assert.ok(emittedActions.some(a => a.action === 'vault_changed'))
+  })
+
+  it('wikiUpdate rejects stale expectedMtime without writing', async () => {
+    const service = makeService()
+    const original = await readFile(path.join(firstVault, 'note/alpha.md'), 'utf-8')
+
+    await assert.rejects(
+      () => service.wikiUpdate({
+        path: 'note/alpha.md',
+        content: '# Should Not Write',
+        expectedMtime: 1,
+        vaultPath: firstVault,
+      }),
+      /expectedMtime/,
+    )
+
+    // Original content unchanged
+    const after = await readFile(path.join(firstVault, 'note/alpha.md'), 'utf-8')
+    assert.equal(after, original)
+  })
+
+  it('wikiUpdate with frontmatter writes YAML block', async () => {
+    const service = makeService()
+
+    await service.wikiUpdate({
+      path: 'note/alpha.md',
+      content: '# Alpha\n\nUpdated.',
+      frontmatter: { type: 'Project', status: 'active' },
+      vaultPath: firstVault,
+    })
+
+    const onDisk = await readFile(path.join(firstVault, 'note/alpha.md'), 'utf-8')
+    assert.match(onDisk, /^---/)
+    assert.match(onDisk, /type: Project/)
+    assert.match(onDisk, /status: active/)
+  })
 })
 
 function makeService({ emittedActions = [] } = {}) {
